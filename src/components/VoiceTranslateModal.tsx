@@ -1,3 +1,4 @@
+import { appFetch } from "../lib/api";
 import React, { useState, useRef, useEffect } from "react";
 import {
   Mic,
@@ -89,7 +90,7 @@ export const VoiceTranslateModal: React.FC<VoiceTranslateModalProps> = ({
     setTranslating(true);
     setStatusError(null);
     try {
-      const res = await fetch("/api/gemini/translate", {
+      const res = await appFetch("/api/gemini/translate", {
         method: "POST",
         signal: AbortSignal.timeout(20000),
         headers: { "Content-Type": "application/json" },
@@ -204,7 +205,7 @@ export const VoiceTranslateModal: React.FC<VoiceTranslateModalProps> = ({
     setStatusError(null);
 
     try {
-      const res = await fetch("/api/gemini/voice-instruction", {
+      const res = await appFetch("/api/gemini/voice-instruction", {
         method: "POST",
         signal: AbortSignal.timeout(20000),
         headers: { "Content-Type": "application/json" },

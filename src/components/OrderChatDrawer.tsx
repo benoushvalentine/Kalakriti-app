@@ -1,3 +1,4 @@
+import { appFetch } from "../lib/api";
 import React, { useState, useEffect, useRef } from "react";
 import {
   X,
@@ -23,6 +24,7 @@ interface OrderChatDrawerProps {
   viewerRole: "customer" | "artisan";
   messages: ChatMessage[];
   wsConnected: boolean;
+  browserStorage?: boolean;
   onClose: () => void;
   onMessageSentLocal: (orderId: string, msg: ChatMessage) => void;
   onTranslationCached: (
@@ -38,6 +40,7 @@ export const OrderChatDrawer: React.FC<OrderChatDrawerProps> = ({
   viewerRole,
   messages,
   wsConnected,
+  browserStorage,
   onClose,
   onMessageSentLocal,
   onTranslationCached,
@@ -92,7 +95,7 @@ export const OrderChatDrawer: React.FC<OrderChatDrawerProps> = ({
       attemptedTranslations.current.add(`${msg.id}:${myLanguage}`);
       setTranslatingIds((prev) => ({ ...prev, [msg.id]: true }));
       try {
-        const res = await fetch("/api/gemini/translate", {
+        const res = await appFetch("/api/gemini/translate", {
           method: "POST",
         signal: AbortSignal.timeout(20000),
           headers: { "Content-Type": "application/json" },
@@ -183,7 +186,7 @@ export const OrderChatDrawer: React.FC<OrderChatDrawerProps> = ({
         ])
       );
 
-      const res = await fetch(`/api/chat/${encodeURIComponent(order.id)}/messages`, {
+      const res = await appFetch(`/api/chat/${encodeURIComponent(order.id)}/messages`, {
         method: "POST",
         signal: AbortSignal.timeout(20000),
         headers: { "Content-Type": "application/json" },
@@ -230,7 +233,7 @@ export const OrderChatDrawer: React.FC<OrderChatDrawerProps> = ({
 
     setPlayingMsgId(msg.id);
     try {
-      const res = await fetch("/api/gemini/voice-instruction", {
+      const res = await appFetch("/api/gemini/voice-instruction", {
         method: "POST",
         signal: AbortSignal.timeout(20000),
         headers: { "Content-Type": "application/json" },
@@ -310,7 +313,7 @@ export const OrderChatDrawer: React.FC<OrderChatDrawerProps> = ({
               <div className="flex items-center gap-2 text-xs text-[#6B5E51]">
                 <span className="font-mono font-semibold text-[#8B2635] break-all">{order.id}</span>
                 <span>·</span>
-                <span>{wsConnected ? "Live Sync" : "Reconnecting"}</span>
+                <span>{browserStorage ? "Tab sync · this device" : wsConnected ? "Live Sync" : "Reconnecting"}</span>
               </div>
               <h2
                 id="chat-drawer-title"

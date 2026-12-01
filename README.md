@@ -44,6 +44,14 @@ Repeat with Kutchi mirror earrings or a Kashmiri denim jacket to show the catalo
 - Voice recording needs browser microphone support/permission. Playback uses installed browser/device voices in demo mode; the text remains available if no suitable voice exists.
 - State is written atomically to `.data/demo-state.json`. Restarting preserves it. Use one server process and a writable persistent disk; this local prototype is not configured for multiple backend instances.
 
+## Vercel demo deployment
+
+The Vercel project uses the Vite preset, `npm run build`, and output directory `dist` (configured in `vercel.json`). The `api/state.ts` function serves the seed state and selects **browser demo storage**. No Express process or writable server filesystem is required for the hosted demo.
+
+On Vercel, orders, messages and photo previews are saved in this browser's local storage. Tabs of the same site and browser profile sync through storage events. Refreshing keeps the demo state; clearing site data removes it. Different devices, browser profiles and deployment domains have separate workspaces. The workspace banner identifies this mode. Only `/api/state` is a hosted bootstrap endpoint; demo mutations and prepared AI examples run in the browser. This hosted mode does not use a Gemini key.
+
+For shared orders across different devices, use the full Express server with persistent storage or connect a shared hosted database. Do not use function memory or `/tmp` as durable shared storage. The local server mode still uses its original disk persistence and WebSocket sync.
+
 ## Optional live AI
 
 Set `DEMO_MODE=false` and `GEMINI_API_KEY` in `.env.local`, then restart. `GEMINI_MODEL` and `GEMINI_TTS_MODEL` can override the existing model defaults with IDs available to your account. Live AI needs a network connection and an available model; it is not required or verified by the deterministic demo tests. Reset is disabled outside demo mode.

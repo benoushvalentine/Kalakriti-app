@@ -1,3 +1,4 @@
+import { appFetch } from "../lib/api";
 import React, { useState, useRef, useEffect } from "react";
 import {
   MapPin,
@@ -97,7 +98,7 @@ export const ArtisanDashboard: React.FC<ArtisanDashboardProps> = ({
     }));
 
     try {
-      const res = await fetch("/api/gemini/voice-instruction", {
+      const res = await appFetch("/api/gemini/voice-instruction", {
         method: "POST",
         signal: AbortSignal.timeout(20000),
         headers: { "Content-Type": "application/json" },

@@ -9,7 +9,7 @@ import {
   OrderProgressStep,
   RegionalLanguage,
 } from "./data/crafts";
-import { api } from "./lib/api";
+import { api, subscribeBrowserState } from "./lib/api";
 import { Navbar, ActiveTab, AppMode } from "./components/Navbar";
 import { ExploreCrafts } from "./components/ExploreCrafts";
 import { CraftDetailModal } from "./components/CraftDetailModal";
@@ -34,6 +34,7 @@ export default function App() {
   const [orders, setOrders] = useState<ArtisanOrder[]>([]);
   const [messagesByOrder, setMessagesByOrder] =
     useState<Record<string, ChatMessage[]>>({});
+  const [browserStorage, setBrowserStorage] = useState(false);
   const [demoMode, setDemoMode] = useState(true);
   const [stateReady, setStateReady] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -104,18 +105,28 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    let unsubscribeBrowser = () => {};
 
     api("/api/state")
       .then((data) => {
         if (!active) return;
         setDemoMode(data.demoMode);
-        // WebSocket init is newer than an in-flight HTTP snapshot.
+        // Bootstrap selects the hosted browser store or the full server transport.
         if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
           setOrders(data.orders); setMessagesByOrder(data.messagesByOrder);
         }
         setStateReady(true);
+        setActionError(null);
+        if (data.storage === "browser") {
+          setBrowserStorage(true);
+          setWsConnected(true);
+          unsubscribeBrowser = subscribeBrowserState((state, reset) => {
+            setOrders(state.orders); setMessagesByOrder(state.messagesByOrder);
+            if (reset) { setStudioKey(key => key + 1); setChatOrderId(null); setActionError(null); }
+          });
+        } else { connectWs(); }
       })
-      .catch(() => { if (active) setActionError("Cannot connect to the server. Check the connection and reload to retry."); });
+      .catch((error) => { if (active) setActionError(error instanceof Error ? error.message : "Cannot connect to the server. Check the connection and reload to retry."); });
 
     const connectWs = () => {
       if (!active) return;
@@ -168,9 +179,8 @@ export default function App() {
       };
     };
 
-    connectWs();
-
     return () => {
+      unsubscribeBrowser();
       active = false;
       if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
       if (wsRef.current) wsRef.current.close();
@@ -236,6 +246,7 @@ export default function App() {
     setResetting(true); setActionError(null);
     try {
       const data = await api("/api/demo/reset", { method: "POST" });
+      if (!stateReady) { window.location.reload(); return; }
       setOrders(data.orders); setMessagesByOrder(data.messagesByOrder);
       setChatOrderId(null); setSelectedCraftModal(null); setStudioSample(null);
       setStudioCraftId("kutchi-mirror"); setStudioItem("Earring (Single Piece)");
@@ -291,7 +302,7 @@ export default function App() {
 
       <div className="bg-[#F3EDE2] border-b border-[#E5DCD0] px-4 sm:px-8 py-3 text-xs text-[#525866]">
         <div className="max-w-[1296px] mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div><strong className="text-[#8B2635]">{demoMode ? "Demo workspace" : "Live AI workspace"}</strong> · {wsConnected ? "Live sync connected" : "Reconnecting to live sync…"}
+          <div><strong className="text-[#8B2635]">{demoMode ? "Demo workspace" : "Live AI workspace"}</strong> · {browserStorage ? "Saved on this device · tabs stay in sync" : wsConnected ? "Live sync connected" : "Reconnecting to live sync…"}
             <p className="mt-1">{demoMode ? "Prepared styling & translations (English, Hindi, Tamil). Shared sample profiles; no payment or real dispatch." : "AI features require a configured Gemini key. Shared prototype profiles; no payment or real dispatch."}</p>
           </div>
           {demoMode && <button className="px-3 py-2 border border-[#D8CCBA] rounded-lg font-semibold text-[#8B2635]" onClick={() => setResetOpen(true)}>Reset demo</button>}
@@ -299,7 +310,7 @@ export default function App() {
       </div>
       {actionError && <div role="alert" className="p-4 bg-amber-50 text-amber-900 flex justify-between gap-3">{actionError}<button onClick={() => setActionError(null)}>Dismiss</button></div>}
       {resetOpen && <div className="fixed inset-0 z-[100] bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="reset-title">
-        <div className="bg-[#FAF7F2] rounded-xl p-6 max-w-sm space-y-4"><h2 id="reset-title" className="text-xl font-bold">Reset demo workspace?</h2><p className="text-sm">This removes demo requests and messages in all connected tabs and restores the sample orders.</p><div className="flex gap-3"><button autoFocus disabled={resetting} className="px-4 py-2 border rounded-lg" onClick={() => setResetOpen(false)}>Cancel</button><button disabled={resetting} className="px-4 py-2 bg-[#8B2635] text-white rounded-lg" onClick={resetDemo}>{resetting ? "Resetting…" : "Reset workspace"}</button></div></div>
+        <div className="bg-[#FAF7F2] rounded-xl p-6 max-w-sm space-y-4"><h2 id="reset-title" className="text-xl font-bold">Reset demo workspace?</h2><p className="text-sm">This removes demo requests and messages in the shared workspace and restores the sample orders.</p><div className="flex gap-3"><button autoFocus disabled={resetting} className="px-4 py-2 border rounded-lg" onClick={() => setResetOpen(false)}>Cancel</button><button disabled={resetting} className="px-4 py-2 bg-[#8B2635] text-white rounded-lg" onClick={resetDemo}>{resetting ? "Resetting…" : "Reset workspace"}</button></div></div>
       </div>}
       <main className="flex-1">
         {!stateReady && <p role="status" className="text-center p-8">Connecting to your workspace…</p>}
@@ -398,6 +409,7 @@ export default function App() {
         viewerRole={chatViewerRole}
         messages={chatOrderId ? messagesByOrder[chatOrderId] ?? [] : []}
         wsConnected={wsConnected}
+        browserStorage={browserStorage}
         onClose={() => setChatOrderId(null)}
         onMessageSentLocal={appendMessage}
         onTranslationCached={cacheTranslation}
