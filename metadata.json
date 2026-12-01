@@ -1,0 +1,6 @@
+{
+  "name": "KalaKriti",
+  "description": "Indian Heritage, Customized For You — A two-sided AI web platform bridging Indian apparel shoppers with rural traditional artisans through AI customization, virtual try-on, and direct zero-middleman commissions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
